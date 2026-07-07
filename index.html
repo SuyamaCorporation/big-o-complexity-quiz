@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Big-O 計算量 クイズ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .fade-in { animation: fadeIn 0.3s ease-in; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .correct-flash { animation: correctFlash 0.4s ease; }
+  @keyframes correctFlash { 0%,100% { background-color: inherit; } 50% { background-color: #bbf7d0; } }
+  .wrong-flash { animation: wrongFlash 0.4s ease; }
+  @keyframes wrongFlash { 0%,100% { background-color: inherit; } 50% { background-color: #fecaca; } }
+  pre { font-family: 'Courier New', monospace; }
+</style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+
+<div class="max-w-3xl mx-auto px-4 py-8">
+  <!-- Header -->
+  <div class="text-center mb-8">
+    <h1 class="text-3xl font-bold text-cyan-400 mb-2">Big-O 計算量クイズ</h1>
+    <p class="text-gray-400 text-sm">アルゴリズムの時間・空間計算量を学ぼう</p>
+  </div>
+
+  <!-- Start Screen -->
+  <div id="startScreen" class="fade-in">
+    <div class="bg-gray-900 rounded-2xl p-8 border border-gray-800">
+      <h2 class="text-xl font-semibold mb-6 text-center text-gray-200">カテゴリを選択</h2>
+      <div class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-8">
+        <button onclick="toggleCategory('all')" id="cat-all" class="cat-btn bg-cyan-600 text-white rounded-xl p-3 text-sm font-medium transition hover:bg-cyan-500">全カテゴリ</button>
+        <button onclick="toggleCategory('sorting')" id="cat-sorting" class="cat-btn bg-gray-800 text-gray-300 rounded-xl p-3 text-sm font-medium transition hover:bg-gray-700">ソート</button>
+        <button onclick="toggleCategory('searching')" id="cat-searching" class="cat-btn bg-gray-800 text-gray-300 rounded-xl p-3 text-sm font-medium transition hover:bg-gray-700">探索</button>
+        <button onclick="toggleCategory('graph')" id="cat-graph" class="cat-btn bg-gray-800 text-gray-300 rounded-xl p-3 text-sm font-medium transition hover:bg-gray-700">グラフ</button>
+        <button onclick="toggleCategory('dp')" id="cat-dp" class="cat-btn bg-gray-800 text-gray-300 rounded-xl p-3 text-sm font-medium transition hover:bg-gray-700">動的計画法</button>
+        <button onclick="toggleCategory('ds')" id="cat-ds" class="cat-btn bg-gray-800 text-gray-300 rounded-xl p-3 text-sm font-medium transition hover:bg-gray-700">データ構造</button>
+      </div>
+      <div class="text-center">
+        <div class="text-gray-400 text-sm mb-4">ベストスコア: <span id="bestScoreDisplay" class="text-cyan-400 font-bold">--</span></div>
+        <button onclick="startQuiz()" class="bg-cyan-500 hover:bg-cyan-400 text-white font-bold px-10 py-3 rounded-xl text-lg transition">クイズ開始</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quiz Screen -->
+  <div id="quizScreen" class="hidden fade-in">
+    <!-- Progress -->
+    <div class="mb-4 flex items-center justify-between text-sm text-gray-400">
+      <span id="questionNum">問 1 / 10</span>
+      <span>スコア: <span id="currentScore" class="text-cyan-400 font-bold">0</span></span>
+    </div>
+    <div class="w-full bg-gray-800 rounded-full h-2 mb-6">
+      <div id="progressBar" class="bg-cyan-500 h-2 rounded-full transition-all duration-500" style="width:0%"></div>
+    </div>
+
+    <!-- Category badge -->
+    <div class="mb-3">
+      <span id="categoryBadge" class="text-xs px-3 py-1 rounded-full bg-purple-900 text-purple-300 font-medium"></span>
+      <span id="complexityType" class="ml-2 text-xs px-3 py-1 rounded-full bg-blue-900 text-blue-300 font-medium"></span>
+    </div>
+
+    <!-- Question -->
+    <div id="questionCard" class="bg-gray-900 rounded-2xl p-6 border border-gray-800 mb-6">
+      <h2 id="questionText" class="text-lg font-semibold text-gray-100 mb-3"></h2>
+      <pre id="questionCode" class="text-sm text-green-400 bg-gray-950 rounded-xl p-4 overflow-x-auto hidden"></pre>
+    </div>
+
+    <!-- Options -->
+    <div id="optionsGrid" class="grid grid-cols-2 gap-3 mb-6"></div>
+
+    <!-- Explanation -->
+    <div id="explanation" class="hidden fade-in bg-gray-900 border border-gray-700 rounded-2xl p-5">
+      <div id="explanationHeader" class="font-bold mb-2"></div>
+      <p id="explanationText" class="text-gray-300 text-sm leading-relaxed"></p>
+    </div>
+
+    <div class="text-center mt-4">
+      <button id="nextBtn" onclick="nextQuestion()" class="hidden bg-cyan-600 hover:bg-cyan-500 text-white font-bold px-8 py-3 rounded-xl transition">次の問題 →</button>
+    </div>
+  </div>
+
+  <!-- Result Screen -->
+  <div id="resultScreen" class="hidden fade-in">
+    <div class="bg-gray-900 rounded-2xl p-8 border border-gray-800 text-center">
+      <div id="resultEmoji" class="text-6xl mb-4"></div>
+      <h2 class="text-2xl font-bold mb-2">クイズ終了！</h2>
+      <div class="text-4xl font-bold text-cyan-400 mb-2"><span id="finalScore"></span> / <span id="totalQ"></span></div>
+      <div class="text-gray-400 mb-6" id="resultMessage"></div>
+      <div id="wrongList" class="text-left mb-6 hidden">
+        <h3 class="font-semibold text-red-400 mb-3">間違えた問題</h3>
+        <div id="wrongItems" class="space-y-2"></div>
+      </div>
+      <div class="flex gap-3 justify-center">
+        <button onclick="reviewWrong()" id="reviewBtn" class="hidden bg-red-800 hover:bg-red-700 text-white px-6 py-2 rounded-xl font-medium transition">間違い復習</button>
+        <button onclick="showStart()" class="bg-gray-700 hover:bg-gray-600 text-white px-6 py-2 rounded-xl font-medium transition">最初に戻る</button>
+        <button onclick="startQuiz()" class="bg-cyan-600 hover:bg-cyan-500 text-white px-6 py-2 rounded-xl font-medium transition">もう一度</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const QUESTIONS = [
+  // Sorting
+  { cat:'sorting', type:'時間計算量', q:'バブルソートの最悪時間計算量は？', code:'', ans:'O(n²)', opts:['O(n)','O(n log n)','O(n²)','O(n³)'], exp:'バブルソートは隣接要素を繰り返し交換します。最悪の場合、n*(n-1)/2 回の比較が必要なため O(n²) です。' },
+  { cat:'sorting', type:'時間計算量', q:'マージソートの最悪時間計算量は？', code:'', ans:'O(n log n)', opts:['O(n)','O(n log n)','O(n²)','O(log n)'], exp:'マージソートは分割統治法を使用します。毎回半分に分割（log n 段階）し、各段階で O(n) のマージを行うため O(n log n) です。' },
+  { cat:'sorting', type:'空間計算量', q:'クイックソートの平均空間計算量（再帰スタック）は？', code:'', ans:'O(log n)', opts:['O(1)','O(log n)','O(n)','O(n log n)'], exp:'クイックソートの再帰深さは平均 O(log n) です。最悪の場合（ピボットが最小/最大要素）は O(n) になります。' },
+  { cat:'sorting', type:'時間計算量', q:'ヒープソートの時間計算量は？', code:'', ans:'O(n log n)', opts:['O(n)','O(n log n)','O(n²)','O(log n)'], exp:'ヒープ構築に O(n)、n回の抽出に各 O(log n) かかるため、合計 O(n log n) です。最悪・最良・平均全て同じです。' },
+  { cat:'sorting', type:'時間計算量', q:'挿入ソートの最良時間計算量は？', code:'', ans:'O(n)', opts:['O(1)','O(n)','O(n log n)','O(n²)'], exp:'配列がすでにソート済みの場合、各要素に対して1回の比較のみで済むため O(n) です。' },
+  { cat:'sorting', type:'時間計算量', q:'クイックソートの平均時間計算量は？', code:'', ans:'O(n log n)', opts:['O(n)','O(n log n)','O(n²)','O(n²log n)'], exp:'平均的にはピボットが中央付近に分割するため O(n log n) です。最悪（ソート済み配列）では O(n²) になります。' },
+
+  // Searching
+  { cat:'searching', type:'時間計算量', q:'線形探索の時間計算量は？', code:'', ans:'O(n)', opts:['O(1)','O(log n)','O(n)','O(n²)'], exp:'最悪の場合、全ての要素を調べる必要があります。n個の要素があれば n 回の比較が必要なため O(n) です。' },
+  { cat:'searching', type:'時間計算量', q:'二分探索の時間計算量は？', code:'for (lo,hi; lo<=hi;)\n  mid = (lo+hi)/2\n  if arr[mid]==target: return mid\n  elif arr[mid]<target: lo=mid+1\n  else: hi=mid-1', ans:'O(log n)', opts:['O(1)','O(log n)','O(n)','O(n log n)'], exp:'二分探索は毎回探索範囲を半分にします。n要素の配列で最大 log₂(n) 回の比較が必要なため O(log n) です。' },
+  { cat:'searching', type:'時間計算量', q:'ハッシュテーブルの平均探索時間は？', code:'', ans:'O(1)', opts:['O(1)','O(log n)','O(n)','O(n²)'], exp:'ハッシュ関数でキーを直接インデックスに変換するため、平均 O(1) で探索できます。最悪の場合（衝突多発）は O(n) です。' },
+  { cat:'searching', type:'時間計算量', q:'二分探索木（BST）の平均探索時間は？', code:'', ans:'O(log n)', opts:['O(1)','O(log n)','O(n)','O(n²)'], exp:'バランスが取れたBSTでは木の高さが O(log n) であるため、探索時間も O(log n) です。最悪（線形木）は O(n) です。' },
+
+  // Graph
+  { cat:'graph', type:'時間計算量', q:'BFS（幅優先探索）の時間計算量は？（V=頂点数, E=辺数）', code:'', ans:'O(V + E)', opts:['O(V)','O(E)','O(V + E)','O(V × E)'], exp:'BFSは各頂点を1回ずつ訪問（O(V)）し、各辺を1回ずつ処理（O(E)）します。合計 O(V + E) です。' },
+  { cat:'graph', type:'時間計算量', q:'ダイクストラ法（優先度付きキュー使用）の時間計算量は？', code:'', ans:'O((V + E) log V)', opts:['O(V²)','O(V + E)','O((V + E) log V)','O(V log V)'], exp:'優先度付きキューの操作が O(log V) で、各頂点・辺を処理するため O((V + E) log V) です。' },
+  { cat:'graph', type:'時間計算量', q:'フロイド-ワーシャル法の時間計算量は？', code:'for k in range(V):\n  for i in range(V):\n    for j in range(V):\n      dist[i][j]=min(dist[i][j],\n        dist[i][k]+dist[k][j])', ans:'O(V³)', opts:['O(V²)','O(V³)','O(V + E)','O(V² log V)'], exp:'3重ループで全頂点ペアの最短経路を更新します。V頂点があれば V³ 回の操作が必要です。' },
+  { cat:'graph', type:'時間計算量', q:'トポロジカルソート（カーン法）の時間計算量は？', code:'', ans:'O(V + E)', opts:['O(V log V)','O(V + E)','O(V²)','O(E log E)'], exp:'全頂点と全辺を一度ずつ処理するため O(V + E) です。キューを使った実装では追加のソートが不要です。' },
+
+  // DP
+  { cat:'dp', type:'時間計算量', q:'フィボナッチ数列（メモ化あり）の時間計算量は？', code:'memo = {}\ndef fib(n):\n  if n in memo: return memo[n]\n  memo[n] = fib(n-1) + fib(n-2)\n  return memo[n]', ans:'O(n)', opts:['O(1)','O(n)','O(n²)','O(2^n)'], exp:'メモ化により各 fib(i) は1回だけ計算されます。n個のサブ問題があるため O(n) です。メモ化なしは O(2^n) です。' },
+  { cat:'dp', type:'時間計算量', q:'ナップサック問題（0/1）のDP解法の時間計算量は？（n=アイテム数, W=容量）', code:'', ans:'O(nW)', opts:['O(n)','O(nW)','O(n²)','O(2^n)'], exp:'DPテーブルは n×W のサイズで、各セルを O(1) で埋めます。合計 O(nW) です。これは擬似多項式時間です。' },
+  { cat:'dp', type:'時間計算量', q:'最長共通部分列（LCS）のDP解法の時間計算量は？', code:'', ans:'O(mn)', opts:['O(m+n)','O(mn)','O(mn log mn)','O(m²n²)'], exp:'2つの文字列（長さ m, n）のDPテーブルは m×n で、各セルを O(1) で埋めます。合計 O(mn) です。' },
+  { cat:'dp', type:'時間計算量', q:'行列連鎖乗算の最適化のDP時間計算量は？（n=行列数）', code:'', ans:'O(n³)', opts:['O(n)','O(n²)','O(n³)','O(2^n)'], exp:'全ての部分問題（O(n²) 個）を解き、各問題で O(n) の状態を確認します。合計 O(n³) です。' },
+
+  // Data Structures
+  { cat:'ds', type:'時間計算量', q:'配列（Array）へのランダムアクセスの時間計算量は？', code:'arr[i]  # インデックスで直接アクセス', ans:'O(1)', opts:['O(1)','O(log n)','O(n)','O(n²)'], exp:'配列はメモリ上に連続して配置されるため、インデックス計算で直接アドレスにアクセスできます。O(1) です。' },
+  { cat:'ds', type:'時間計算量', q:'連結リストの中間への挿入時間計算量は？（挿入位置のポインタあり）', code:'', ans:'O(1)', opts:['O(1)','O(log n)','O(n)','O(n²)'], exp:'挿入位置のポインタがあれば、ポインタの書き換えだけで O(1) で挿入できます。位置探索が必要な場合は O(n) です。' },
+  { cat:'ds', type:'時間計算量', q:'バランス二分探索木（AVL/Red-Black）の挿入時間計算量は？', code:'', ans:'O(log n)', opts:['O(1)','O(log n)','O(n)','O(n log n)'], exp:'木の高さが常に O(log n) に保たれるため、挿入と再バランス処理も O(log n) で完了します。' },
+  { cat:'ds', type:'空間計算量', q:'n要素の二分ヒープの空間計算量は？', code:'', ans:'O(n)', opts:['O(1)','O(log n)','O(n)','O(n²)'], exp:'ヒープは n個の要素を配列に格納します。追加のポインタが不要なため O(n) の空間で実装できます。' },
+  { cat:'ds', type:'時間計算量', q:'スタック(Stack)の push/pop 操作の時間計算量は？', code:'', ans:'O(1)', opts:['O(1)','O(log n)','O(n)','O(n²)'], exp:'スタックの先頭への追加・削除は配列の末尾操作です。インデックス計算のみで完了するため O(1) です。' },
+  { cat:'ds', type:'時間計算量', q:'Trieのキー検索時間計算量は？（L=キー長）', code:'', ans:'O(L)', opts:['O(1)','O(L)','O(n)','O(n log n)'], exp:'Trieではキーの各文字を1文字ずつ辿ります。L文字のキーなら L ステップで完了し O(L) です。n（格納数）に依存しません。' },
+  { cat:'ds', type:'時間計算量', q:'優先度付きキュー（ヒープ）の最小値取得の時間計算量は？', code:'', ans:'O(1)', opts:['O(1)','O(log n)','O(n)','O(n log n)'], exp:'最小ヒープでは根が常に最小値を保持しています。参照するだけなので O(1) です。削除（抽出）は O(log n) です。' },
+
+  // More Sorting
+  { cat:'sorting', type:'空間計算量', q:'マージソートの空間計算量は？', code:'', ans:'O(n)', opts:['O(1)','O(log n)','O(n)','O(n log n)'], exp:'マージ処理に一時配列 O(n) が必要です。in-place版は O(log n)（再帰スタック）ですが実装が複雑になります。' },
+  { cat:'sorting', type:'時間計算量', q:'バケットソートの平均時間計算量は？', code:'', ans:'O(n + k)', opts:['O(n)','O(n + k)','O(n log n)','O(n²)'], exp:'n要素をk個のバケットに分配する時間 O(n) と、各バケットのソート時間の合計です。均一分布の場合 O(n + k) です。' },
+  { cat:'sorting', type:'時間計算量', q:'基数ソート（Radix Sort）の時間計算量は？（d=桁数, n=要素数）', code:'', ans:'O(d(n + k))', opts:['O(n log n)','O(dn)','O(d(n + k))','O(dk)'], exp:'d桁について各桁で安定ソート（O(n + k)）を実行します。合計 O(d(n + k)) です。比較ベースのソートより高速になりえます。' },
+
+  // More Graph
+  { cat:'graph', type:'時間計算量', q:'プリム法（最小全域木）の時間計算量は？（優先度付きキュー使用）', code:'', ans:'O((V + E) log V)', opts:['O(V²)','O(E log V)','O((V + E) log V)','O(VE)'], exp:'優先度付きキューを使うとプリム法は O((V + E) log V) です。隣接行列使用では O(V²) です。' },
+  { cat:'graph', type:'時間計算量', q:'クラスカル法（最小全域木）の時間計算量は？', code:'', ans:'O(E log E)', opts:['O(V + E)','O(E log E)','O(V log V)','O(VE)'], exp:'辺のソートに O(E log E)、Union-Find操作に O(E α(V)) かかります。全体は辺のソートで決まり O(E log E) です。' },
+  { cat:'graph', type:'時間計算量', q:'ベルマン-フォード法の時間計算量は？', code:'for v in range(V-1):\n  for (u,w) in edges:\n    dist[v]=min(dist[v], dist[u]+w)', ans:'O(VE)', opts:['O(V + E)','O(V log V)','O(VE)','O(V²)'], exp:'(V-1)回の反復（各回 O(E) の辺の処理）で合計 O(VE) です。負の重みのある辺に対応できます。' },
+
+  // More DP
+  { cat:'dp', type:'時間計算量', q:'コイン問題（最小枚数）のDP時間計算量は？（amount=金額, n=コイン種類数）', code:'dp = [inf] * (amount+1)\nfor i in range(1, amount+1):\n  for c in coins:\n    if c<=i: dp[i]=min(dp[i],dp[i-c]+1)', ans:'O(n × amount)', opts:['O(n)','O(amount)','O(n × amount)','O(2^n)'], exp:'amount 個のサブ問題があり、各サブ問題で n種類のコインを試します。合計 O(n × amount) です。' },
+  { cat:'dp', type:'時間計算量', q:'最長増加部分列（LIS）の二分探索を使ったDP時間計算量は？', code:'', ans:'O(n log n)', opts:['O(n)','O(n log n)','O(n²)','O(2^n)'], exp:'各要素に対して二分探索（O(log n)）を行います。n個の要素で合計 O(n log n) です。素朴なDPは O(n²) です。' },
+];
+
+let selectedCategory = 'all';
+let currentQuestions = [];
+let currentIndex = 0;
+let score = 0;
+let wrongAnswers = [];
+let answered = false;
+
+function toggleCategory(cat) {
+  selectedCategory = cat;
+  document.querySelectorAll('.cat-btn').forEach(b => {
+    b.className = b.className.replace('bg-cyan-600 text-white', 'bg-gray-800 text-gray-300');
+  });
+  document.getElementById('cat-' + cat).className = document.getElementById('cat-' + cat).className.replace('bg-gray-800 text-gray-300', 'bg-cyan-600 text-white');
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function startQuiz(reviewMode = false) {
+  let pool = reviewMode ? wrongAnswers.map(w => w.q) : QUESTIONS;
+  if (selectedCategory !== 'all' && !reviewMode) {
+    pool = QUESTIONS.filter(q => q.cat === selectedCategory);
+  }
+  currentQuestions = shuffle(pool).slice(0, Math.min(10, pool.length));
+  currentIndex = 0; score = 0; wrongAnswers = [];
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('resultScreen').classList.add('hidden');
+  document.getElementById('quizScreen').classList.remove('hidden');
+  const best = localStorage.getItem('bigoQuizBest') || 0;
+  document.getElementById('bestScoreDisplay').textContent = best;
+  showQuestion();
+}
+
+function showQuestion() {
+  answered = false;
+  const q = currentQuestions[currentIndex];
+  document.getElementById('questionNum').textContent = `問 ${currentIndex + 1} / ${currentQuestions.length}`;
+  document.getElementById('currentScore').textContent = score;
+  document.getElementById('progressBar').style.width = `${(currentIndex / currentQuestions.length) * 100}%`;
+
+  const catLabels = { sorting:'ソート', searching:'探索', graph:'グラフ', dp:'動的計画法', ds:'データ構造' };
+  document.getElementById('categoryBadge').textContent = catLabels[q.cat] || q.cat;
+  document.getElementById('complexityType').textContent = q.type;
+  document.getElementById('questionText').textContent = q.q;
+
+  const codeEl = document.getElementById('questionCode');
+  if (q.code) { codeEl.textContent = q.code; codeEl.classList.remove('hidden'); }
+  else { codeEl.classList.add('hidden'); }
+
+  document.getElementById('explanation').classList.add('hidden');
+  document.getElementById('nextBtn').classList.add('hidden');
+
+  const opts = shuffle(q.opts);
+  const grid = document.getElementById('optionsGrid');
+  grid.innerHTML = '';
+  opts.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.textContent = opt;
+    btn.className = 'bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-xl py-3 px-4 text-sm font-mono font-semibold transition text-left';
+    btn.setAttribute('aria-label', `選択肢: ${opt}`);
+    btn.onclick = () => selectAnswer(opt, q, btn);
+    grid.appendChild(btn);
+  });
+}
+
+function selectAnswer(opt, q, btn) {
+  if (answered) return;
+  answered = true;
+  const correct = opt === q.ans;
+  if (correct) {
+    score++;
+    btn.className = btn.className.replace('bg-gray-800 hover:bg-gray-700 border-gray-700', 'bg-green-800 border-green-500');
+    btn.classList.add('correct-flash');
+  } else {
+    btn.className = btn.className.replace('bg-gray-800 hover:bg-gray-700 border-gray-700', 'bg-red-900 border-red-500');
+    btn.classList.add('wrong-flash');
+    wrongAnswers.push({ q, selected: opt });
+    // Show correct answer
+    document.querySelectorAll('#optionsGrid button').forEach(b => {
+      if (b.textContent === q.ans) {
+        b.className = b.className.replace('bg-gray-800 hover:bg-gray-700 border-gray-700', 'bg-green-800 border-green-500');
+      }
+    });
+  }
+  document.querySelectorAll('#optionsGrid button').forEach(b => b.disabled = true);
+
+  const expEl = document.getElementById('explanation');
+  const expHeader = document.getElementById('explanationHeader');
+  expEl.classList.remove('hidden');
+  if (correct) {
+    expHeader.innerHTML = '<span class="text-green-400">✓ 正解！</span>';
+    expEl.classList.add('border-green-700');
+    expEl.classList.remove('border-gray-700');
+  } else {
+    expHeader.innerHTML = `<span class="text-red-400">✗ 不正解</span> — 正解: <span class="font-mono text-cyan-300">${q.ans}</span>`;
+    expEl.classList.add('border-red-700');
+    expEl.classList.remove('border-gray-700');
+  }
+  document.getElementById('explanationText').textContent = q.exp;
+  document.getElementById('nextBtn').classList.remove('hidden');
+}
+
+function nextQuestion() {
+  currentIndex++;
+  if (currentIndex >= currentQuestions.length) {
+    showResult();
+  } else {
+    showQuestion();
+  }
+}
+
+function showResult() {
+  document.getElementById('quizScreen').classList.add('hidden');
+  document.getElementById('resultScreen').classList.remove('hidden');
+  document.getElementById('finalScore').textContent = score;
+  document.getElementById('totalQ').textContent = currentQuestions.length;
+  document.getElementById('progressBar').style.width = '100%';
+
+  const pct = score / currentQuestions.length;
+  let emoji = '😢', msg = 'もう少し復習しましょう！';
+  if (pct >= 0.9) { emoji = '🏆'; msg = '素晴らしい！アルゴリズムマスター！'; }
+  else if (pct >= 0.7) { emoji = '😊'; msg = 'よくできました！'; }
+  else if (pct >= 0.5) { emoji = '🤔'; msg = 'まずまずです。'; }
+  document.getElementById('resultEmoji').textContent = emoji;
+  document.getElementById('resultMessage').textContent = msg;
+
+  const prev = parseInt(localStorage.getItem('bigoQuizBest') || '0');
+  if (score > prev) localStorage.setItem('bigoQuizBest', score);
+
+  if (wrongAnswers.length > 0) {
+    document.getElementById('reviewBtn').classList.remove('hidden');
+    document.getElementById('wrongList').classList.remove('hidden');
+    const wi = document.getElementById('wrongItems');
+    wi.innerHTML = '';
+    wrongAnswers.forEach(({ q, selected }) => {
+      const div = document.createElement('div');
+      div.className = 'bg-gray-800 rounded-xl p-3 text-sm';
+      div.innerHTML = `<div class="text-gray-300 mb-1">${q.q}</div><div class="text-red-400">あなたの答え: <span class="font-mono">${selected}</span></div><div class="text-green-400">正解: <span class="font-mono">${q.ans}</span></div>`;
+      wi.appendChild(div);
+    });
+  }
+}
+
+function reviewWrong() {
+  startQuiz(true);
+}
+
+function showStart() {
+  document.getElementById('resultScreen').classList.add('hidden');
+  document.getElementById('quizScreen').classList.add('hidden');
+  document.getElementById('startScreen').classList.remove('hidden');
+  const best = localStorage.getItem('bigoQuizBest') || '--';
+  document.getElementById('bestScoreDisplay').textContent = best;
+}
+
+// Init
+const best = localStorage.getItem('bigoQuizBest');
+if (best) document.getElementById('bestScoreDisplay').textContent = best;
+</script>
+</body>
+</html>
